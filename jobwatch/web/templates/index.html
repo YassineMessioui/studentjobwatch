@@ -9,7 +9,7 @@
 {% block body %}
 <div class="page-head">
   <div><h1>Job offers</h1>
-  <div class="sub fig" id="sub-line"><b id="shown-count">{{items|length}}</b> shown · {{stored}} stored{% if n_filtered %} · {{n_filtered}} hidden by your filters{% endif %}</div></div>
+  <div class="sub fig" id="sub-line"><b id="shown-count">{{items|length}}</b> shown · {{stored}} stored{% if n_filtered %} · {{n_filtered}} hidden by your filters{% endif %}{% if filters_saved %} · filters saved on this browser (<a href="/?reset=1">reset</a>){% endif %}</div></div>
 </div>
 
 <form class="toolbar" method="get">

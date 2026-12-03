@@ -160,3 +160,78 @@ def test_pause_banner_and_run_now_blocked(tmp_path):
     assert r["started"] is False and r["paused"] is True
     c.post("/resume")
     assert 'class="paused"' not in c.get("/runs").text
+
+
+def _client_with_offers(tmp_path):
+    (tmp_path / "c.yaml").write_text("searches: []\nfilters: {max_weekly_hours: 35}\n")
+    s = Settings(config_path=tmp_path / "c.yaml", _env_file=None)
+    st = Store(":memory:")
+    st.upsert_offers(
+        [
+            RawOffer(
+                id="1",
+                source="example_fixture",
+                url="u",
+                title="Maths tutor",
+                company="A",
+                contract_type="CDD",
+                location_label="X (75)",
+                weekly_hours=5,
+            ),
+            RawOffer(
+                id="2",
+                source="example_fixture",
+                url="u",
+                title="Barista",
+                company="B",
+                contract_type="CDD",
+                location_label="X (75)",
+                weekly_hours=8,
+            ),
+        ]
+    )
+    return TestClient(create_app(s, st))
+
+
+def test_filters_are_remembered_between_visits(tmp_path):
+    c = _client_with_offers(tmp_path)
+    first = c.get("/")
+    assert "filters saved on this browser" not in first.text and "Maths tutor" in first.text
+    c.get("/", params={"sort": "commute", "q": "tutor", "max_commute": "45", "show_all": "true"})
+    page = c.get("/").text  # a bare visit: no query string at all
+    assert "Barista" not in page and "Maths tutor" in page  # keyword 'tutor' was restored
+    assert 'value="commute" selected' in page and 'value="tutor"' in page
+    assert 'name="show_all" value="true" checked' in page and 'value="45"' in page
+    assert "filters saved on this browser" in page
+
+
+def test_explicit_params_beat_saved_ones_and_replace_them(tmp_path):
+    c = _client_with_offers(tmp_path)
+    c.get("/", params={"q": "tutor"})
+    assert "Barista" in c.get("/", params={"q": "barista"}).text  # new search wins
+    after = c.get("/").text  # ...and becomes the remembered one
+    assert "Maths tutor" not in after and "Barista" in after
+
+
+def test_unchecked_toggles_are_saved_as_off(tmp_path):
+    c = _client_with_offers(tmp_path)
+    c.get("/", params={"sort": "combined", "q": "", "show_all": "true"})
+    assert 'name="show_all" value="true" checked' in c.get("/").text
+    c.get("/", params={"sort": "combined", "q": ""})  # Apply with the box unticked
+    assert 'name="show_all" value="true" checked' not in c.get("/").text
+
+
+def test_reset_clears_the_saved_filters(tmp_path):
+    c = _client_with_offers(tmp_path)
+    c.get("/", params={"q": "tutor"})
+    r = c.get("/", params={"reset": "1"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    page = c.get("/").text
+    assert "Barista" in page and "Maths tutor" in page and "filters saved" not in page
+
+
+def test_garbage_in_the_cookie_is_ignored(tmp_path):
+    c = _client_with_offers(tmp_path)
+    c.cookies.set("jw_filters", "sort=<script>&max_commute=abc&evil=1&q=")
+    r = c.get("/")
+    assert r.status_code == 200 and "<script>alert" not in r.text and "Barista" in r.text

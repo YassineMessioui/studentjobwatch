@@ -3,6 +3,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -26,6 +27,17 @@ TEMPLATES.env.globals.update(
     days_ago=days_ago,
 )
 _basic = HTTPBasic(auto_error=False)
+
+
+FILTER_COOKIE = "jw_filters"
+FILTER_KEYS = ("sort", "q", "max_commute", "show_expired", "show_all")
+SORT_KEYS = ("combined", "commute", "availability", "newest")
+
+
+def saved_filters(request: Request) -> dict[str, str]:
+    """The filters remembered in the browser's cookie (unknown keys are ignored)."""
+    raw = request.cookies.get(FILTER_COOKIE, "")
+    return {k: v[0] for k, v in parse_qs(raw).items() if k in FILTER_KEYS and v}
 
 
 def create_app(settings: Settings, store: Store) -> FastAPI:
@@ -52,6 +64,26 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
         show_all: bool = False,
         _=Depends(auth),
     ):
+        # The filters are remembered in a cookie: submitting them saves them, a bare visit restores
+        # them, and /?reset=1 clears them.
+        if "reset" in request.query_params:
+            redirect = RedirectResponse("/", status_code=303)
+            redirect.delete_cookie(FILTER_COOKIE, path="/")
+            return redirect
+        explicit = any(k in request.query_params for k in FILTER_KEYS)
+        filters_saved = explicit
+        if not explicit:
+            saved = saved_filters(request)
+            if saved:
+                filters_saved = True
+                sort = saved["sort"] if saved.get("sort") in SORT_KEYS else sort
+                q = saved.get("q", q)
+                try:
+                    max_commute = float(saved["max_commute"]) if "max_commute" in saved else None
+                except ValueError:
+                    max_commute = None
+                show_expired = saved.get("show_expired") == "true"
+                show_all = saved.get("show_all") == "true"
         cfg = load_config(settings.config_path)
         f = cfg.filters.model_copy()
         if max_commute is not None:
@@ -86,10 +118,11 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
             if last and last["status"] == "error":
                 ai_problem = last["error"] or "the last AI analysis run failed"
         cutoff = (datetime.now().astimezone() - timedelta(days=1)).isoformat()
-        return TEMPLATES.TemplateResponse(
+        response = TEMPLATES.TemplateResponse(
             request,
             "index.html",
             {
+                "filters_saved": filters_saved,
                 "items": items,
                 "stored": stored,
                 "n_filtered": n_filtered,
@@ -106,6 +139,24 @@ def create_app(settings: Settings, store: Store) -> FastAPI:
                 "keyword_ok": matches_keywords,
             },
         )
+        if explicit:
+            state = {
+                "sort": sort,
+                "q": q,
+                "show_expired": str(show_expired).lower(),
+                "show_all": str(show_all).lower(),
+            }
+            if max_commute is not None:
+                state["max_commute"] = f"{max_commute:g}"
+            response.set_cookie(
+                FILTER_COOKIE,
+                urlencode(state),
+                max_age=365 * 24 * 3600,
+                httponly=True,
+                samesite="lax",
+                path="/",
+            )
+        return response
 
     TEMPLATES.env.globals["is_paused"] = lambda: pause.is_paused(settings.data_dir)
     TEMPLATES.env.globals["paused_since"] = lambda: (pause.paused_since(settings.data_dir) or "")[

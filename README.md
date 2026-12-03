@@ -2,12 +2,14 @@
 
 A minimal, self-hosted job watcher with pluggable sources, commute-time ranking and availability scoring. Single-user, Python, SQLite, Docker.
 
+I built JobWatch for myself first, to find a student job. I was checking several job sites by hand and thought I would automate it. It turned into a small, deliberately minimal codebase for students looking for student jobs across different websites. The sites I wanted to watch were French ones, so the defaults lean that way (French-language hints in the text parsing, a French address service for geocoding); the sources are pluggable, so the same core can watch any site you are allowed to.
+
 [![CI](https://github.com/YassineMessioui/studentjobwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/YassineMessioui/studentjobwatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![The ranked offers page, running on the built-in fake demo offers](docs/img/demo.png)
 
-*The ranked page on the bundled fixtures (invented offers). Every number has an explanation under Details.*
+*The ranked page on the bundled fixtures (invented offers): strong, medium and low matches, and short, medium and long commutes. Every number has an explanation under Details.*
 
 ## Features
 
@@ -17,7 +19,7 @@ A minimal, self-hosted job watcher with pluggable sources, commute-time ranking 
 - **Commute-time ranking.** Transit routing through an optional API, with a straight-line fallback that is always labelled as an estimate.
 - **Availability scoring with explanations.** Your free slots against the offer's hours and schedule hints, with a plain-language reason for every score.
 - **E-mail digest.** One card per offer, plain-text alternative, readable in light and dark mode.
-- **Web UI.** Ranked list, sorting, search, hide/undo, run history; updates in place after a run.
+- **Web UI.** Ranked list, sorting, search, hide/undo, run history; updates in place after a run, and it remembers your filters between visits.
 - **Optional AI read.** A model summarises each description against your profile and lists its requirements; its output is validated and every blocker must quote the posting.
 - **Docker.** `docker compose up` runs the whole demo with no keys and no network.
 

@@ -22,7 +22,7 @@ filters:
   exclude_keywords: ["night"]            # hides any offer containing one of these
   preferred_keywords: ["tutor", "python"]  # small score bonus only, never hides
   keyword_bonus: 0.1
-  max_commute_minutes: 60
+  max_commute_minutes: 90
   max_weekly_hours: 20                   # offers above this are hidden (not deleted)
   min_availability_score: 0.3
 
