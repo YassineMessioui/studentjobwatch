@@ -1,0 +1,15 @@
+# Demo out of the box:  cp .env.example .env && cp config.example.yaml config.yaml && docker compose up
+# Open http://127.0.0.1:8000 : the built-in fixture source loads fake offers, no network and no API keys.
+services:
+  jobwatch:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data                       # database + logs
+      - ./config.yaml:/app/config.yaml:ro
+      # private source adapters (optional): uncomment, and mkdir sources_local first
+      # - ./sources_local:/app/sources_local:ro
+    # Reachable from this machine only. If you expose it, set WEB_PASSWORD and use HTTPS (e.g. Caddy).
+    ports:
+      - "127.0.0.1:${JOBWATCH_PORT:-8000}:8000"

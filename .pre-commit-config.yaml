@@ -1,0 +1,23 @@
+# Install once:  pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.0   # keep in step with the ruff version in pyproject.toml
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+
+  - repo: local
+    hooks:
+      - id: no-private-files
+        name: refuse config.yaml, .env, *.sqlite, sources_local/, data/
+        entry: scripts/check_no_private_files.py
+        language: script
+        always_run: true
+        pass_filenames: true

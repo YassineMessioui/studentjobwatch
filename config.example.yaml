@@ -1,0 +1,59 @@
+# Copy to config.yaml. This default setup runs the demo: the built-in fixture source, fake offers, no network.
+
+home:
+  address: "1 Rue Exemple, 75000 Paris"   # geocoded once and cached (French address service)
+  lat: 48.8566                             # optional: with coordinates no geocoding request is made
+  lon: 2.3522
+
+# Goes into the User-Agent of every request to a site, so site owners can reach you.
+# Required by any source that uses the network (the fixture demo does not). Must be a real address.
+contact_email: you@example.com
+
+sources_dir: sources_local               # your private adapters (git-ignored); see docs/writing-a-source.md
+
+searches:                                # each search = one query against one source
+  - name: demo
+    source: example_fixture
+    params: {}                           # adapter-specific options
+    contract_types: [CDD]
+
+filters:
+  include_keywords: []                   # if set, an offer MUST contain one of these (hard filter)
+  exclude_keywords: ["night"]            # hides any offer containing one of these
+  preferred_keywords: ["tutor", "python"]  # small score bonus only, never hides
+  keyword_bonus: 0.1
+  max_commute_minutes: 60
+  max_weekly_hours: 20                   # offers above this are hidden (not deleted)
+  min_availability_score: 0.3
+
+availability:                            # your free slots, local time
+  mon: ["18:00-22:00"]
+  tue: ["18:00-22:00"]
+  wed: ["14:00-22:00"]
+  thu: ["18:00-22:00"]
+  fri: ["18:00-22:00"]
+  sat: ["09:00-20:00"]
+  sun: ["10:00-18:00"]
+
+schedule:
+  runs: ["08:30", "18:30"]               # at most 4 network runs per source per day, whatever you set
+  max_pages: 3                           # listing pages per query per run (hard maximum: 5)
+  delay_seconds: 3.0                     # between requests to one host (hard minimum: 3)
+
+weights: { availability: 0.5, commute: 0.5 }
+timezone: Europe/Paris
+yearly_hours_cap: null                    # optional: show total hours against a yearly work limit
+
+notify:
+  email_to: you@example.com
+  only_if_new: true
+  language: en                           # e-mail interface language: en or fr
+
+# Optional: an AI (Gemini) reads each job description against profile.yaml (copy profile.example.yaml).
+# Needs GEMINI_API_KEY. Check Google's current terms before sending personal text to any provider.
+llm:
+  enabled: false
+  model: gemini-3.5-flash-lite
+  profile_path: profile.yaml
+  max_per_run: 40
+  language: en
