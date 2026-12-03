@@ -1,0 +1,11 @@
+{% if runs %}
+<div class="sheet"><table class="stack">
+  <thead><tr><th scope="col">Started (UTC)</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col" class="r">Seen</th><th scope="col" class="r">New</th><th scope="col">Error</th></tr></thead>
+  <tbody>{% for r in runs %}<tr class="run">
+    <td class="fig nw" data-label="Started (UTC)">{{r['started_at'][:19]|replace('T',' ')}}</td>
+    <td data-label="Source">{{r['source']}}</td>
+    <td data-label="Status"><span class="st st-{{r['status']}}">{{r['status']}}</span></td>
+    <td class="r fig" data-label="Seen">{{r['offers_seen']}}</td><td class="r fig" data-label="New">{{r['offers_new']}}</td>
+    <td class="err" data-label="Error">{{r['error'] or ''}}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<div class="empty"><h2>No runs yet</h2><p>Press <b>Run now</b> or wait for the scheduler.</p></div>{% endif %}

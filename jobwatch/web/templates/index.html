@@ -1,0 +1,170 @@
+{% extends "base.html" %}{% macro ic(name) -%}<svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name=='pin' %}<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>
+{%- elif name=='contract' %}<rect x="6" y="4" width="12" height="17" rx="2.5"/><path d="M9.5 4V3h5v1M9.5 10h5M9.5 14h5"/>
+{%- elif name=='clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{%- elif name=='train' %}<rect x="5" y="3" width="14" height="14" rx="3.5"/><path d="M5 11h14M9 21l2-4M15 21l-2-4"/><circle cx="9" cy="14" r=".5"/><circle cx="15" cy="14" r=".5"/>
+{%- elif name=='euro' %}<path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"/>
+{%- elif name=='building' %}<path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M15 9h3a1 1 0 0 1 1 1v11M3 21h18M9 7h2M9 11h2M9 15h2"/>
+{%- endif %}</svg>{%- endmacro %}
+{% block body %}
+<div class="page-head">
+  <div><h1>Job offers</h1>
+  <div class="sub fig" id="sub-line"><b id="shown-count">{{items|length}}</b> shown · {{stored}} stored{% if n_filtered %} · {{n_filtered}} hidden by your filters{% endif %}</div></div>
+</div>
+
+<form class="toolbar" method="get">
+<details class="fdet" open><summary>Filters</summary><div class="fbody">
+  <label class="field"><span class="lbl">Sort by</span>
+    <select name="sort">
+      {% for k,l in [("combined","Best match"),("commute","Shortest commute"),("availability","Best availability"),("newest","Newest")] %}
+      <option value="{{k}}" {{"selected" if sort==k}}>{{l}}</option>{% endfor %}
+    </select></label>
+  <label class="field"><span class="lbl">Keyword</span>
+    <input type="text" name="q" value="{{q}}" placeholder="e.g. baby-sitter" autocomplete="off"></label>
+  <label class="field"><span class="lbl">Max commute · <output id="mc" class="fig">{{max_commute|int}}</output> min</span>
+    <input type="range" name="max_commute" min="10" max="180" step="5" value="{{max_commute|int}}" oninput="mc.value=this.value"></label>
+  <div class="field"><span class="lbl">Include</span><div class="checks">
+    <label class="check"><input type="checkbox" name="show_expired" value="true" {{"checked" if show_expired}}>Expired</label>
+    <label class="check"><input type="checkbox" name="show_all" value="true" {{"checked" if show_all}}>ALL (ignore filters)</label></div></div>
+  <button class="btn btn-primary apply">Apply</button>
+</div></details>
+</form>
+<script>if(matchMedia("(max-width:900px)").matches)document.querySelector(".fdet").open=false</script>
+
+
+
+{% if ai_problem %}<div class="notice" role="status"><b>AI analysis is not working:</b> {{ ai_problem }} <a href="/run">See the Runs page</a></div>{% endif %}
+<div id="results">
+{% if items %}
+<ul class="list">
+  {% for s in items %}{% set r = s.row %}
+  {% set lvl = 'hi' if s.combined >= 0.6 else ('mid' if s.combined >= 0.4 else 'lo') %}
+  {% set tot = total_hours(r['weekly_hours'], r['hours_label']) %}
+  {% set when = days_ago(r['published_at'] or r['first_seen_at']) %}
+  {% set src = r['source'] %}
+  <li class="offer {{'is-expired' if r['expired']}}" data-key="{{r['source']}}:{{r['id']}}">
+    <div class="top">
+      <div class="pills">
+        <span class="pill {{lvl}}" title="Combined score {{'%.2f'|format(s.combined)}} · availability {{'%.2f'|format(s.avail_score)}}">{{ 'Strong' if lvl=='hi' else 'Fair' if lvl=='mid' else 'Low' }} match · <span class="fig">{{'%.2f'|format(s.combined)}}</span></span>
+        {% set ai = s.analysis %}{% if ai %}<span class="pill vd v-{{ai.verdict}}" title="AI read of the offer against your profile (can be wrong)">{{ {'fits':'Fits you','check':'Check','unlikely':'Unlikely','disqualified':'Disqualified'}[ai.verdict] }}</span>{% endif %}
+        {% if r['first_seen_at'] > cutoff %}<span class="tag tag-new">New</span>{% endif %}
+        {% if r['expired'] %}<span class="tag tag-exp">Expired</span>{% endif %}
+      </div>
+      <span class="src">Listed via {{src}}</span>
+    </div>
+    <h2 class="title"><a href="{{ r['origin_url'] or r['url'] }}" target="_blank" rel="noopener">{{r['title']}}</a></h2>
+    <div class="facts">
+      <span class="fact fixed-h" title="Hours per week">{{ ic('clock') }}<span class="stack"><span class="sr">Hours per week: </span>
+        {% if r['weekly_hours'] is not none %}<b class="fig">{{ '%g'|format(r['weekly_hours']|round(1)) }} h/week</b>
+          <span class="note fig">{% if tot is not none %}≈ {{tot|int}} h total{% if yearly_cap %} · {{ ((tot/yearly_cap*100)|round|int) }}% of cap{% endif %}{% else %}<span title="Contract length unknown">total n/a</span>{% endif %}</span>
+        {% else %}<span class="dim">Hours unknown</span>{% endif %}</span></span>
+      <span class="fact fixed-c" title="Commute from home">{{ ic('train') }}<span class="stack"><span class="sr">Commute: </span>
+        {% if s.commute_minutes is not none %}<span class="cm"><b class="fig">{{s.commute_minutes|round|int}} min</b>{% if s.commute_estimate %}{% set ratio = s.commute_minutes / (max_commute or 60) %}{% set band = 'close' if ratio <= 0.4 else ('mid' if ratio <= 0.75 else 'far') %}<span class="tag tag-est {{band}}" title="Straight-line estimate, not real transit time · {{ 'close' if band=='close' else 'medium distance' if band=='mid' else 'far' }}">Est.</span>{% endif %}</span>{% if s.transfers is not none %}<span class="note">{{s.transfers}} transfers</span>{% endif %}
+        {% else %}<span class="dim">Commute n/a</span>{% endif %}</span></span>
+      <span class="fact fixed-k" title="Contract">{{ ic('contract') }}<span class="sr">Contract: </span><span class="txt" title="{{r['contract_type']}}">{{r['contract_type']}}</span></span>
+      <span class="fact" title="Location">{{ ic('pin') }}<span class="sr">Location: </span><span class="txt" title="{{r['location_label']}}">{{r['location_label']}}</span></span>
+      <span class="fact" title="Employer">{{ ic('building') }}<span class="sr">Employer: </span><span class="txt" title="{{r['company']}}">{{r['company']}}</span></span>
+      {% if r['salary_label'] %}<span class="fact" title="Salary">{{ ic('euro') }}<span class="sr">Salary: </span><span class="txt" title="{{r['salary_label']}}">{{r['salary_label']}}</span></span>{% endif %}
+    </div>
+    <div class="bottom">
+      <details class="det"><summary><span class="posted">{% if when %}{{ 'Posted' if r['published_at'] else 'Seen' }} {{when}}{% endif %}</span><span class="more-l">Details <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary><div class="body">
+      {% if not s.analysis and ai_wait.get((r['source'], r['id'])) %}<div class="ai"><div class="ai-h">AI read <span>not available</span></div><p>{{ ai_wait.get((r['source'], r['id'])) }}</p></div>{% endif %}
+      {% if s.analysis %}{% set ai = s.analysis %}<div class="ai"><div class="ai-h">AI read <span>(Gemini, can be wrong)</span></div>
+        <p>{{ai.summary}}</p>
+        {% if ai.requirements %}<div class="ai-req"><b>What they ask for</b><ul>{% for q in ai.requirements %}<li><span class="rq rq-{{q.status}}">{{ {'meets':'You meet it','partly':'Partly','does_not_meet':"You don't",'unclear':'Unclear'}[q.status] }}</span> {{q.requirement}}{% if not q.mandatory %} <i>(nice to have)</i>{% endif %}{% if q.status == 'does_not_meet' and q.evidence %}: “{{q.evidence}}”{% endif %}</li>{% endfor %}</ul></div>
+        {% elif ai.blockers %}<ul>{% for b in ai.blockers %}<li><b>{{b.requirement}}</b>{% if b.evidence %}: “{{b.evidence}}”{% endif %}{% if not b.verified %} <i>(quote not found in the posting)</i>{% endif %}</li>{% endfor %}</ul>{% endif %}
+        {% if ai.schedule_note %}<p>Schedule: {{ai.schedule_note}}</p>{% endif %}
+        {% if ai.to_check %}<p>To check: {{ai.to_check|join('; ')}}</p>{% endif %}
+        {% set ct = ai.contact or {} %}{% if ct.phones or ct.emails or ct.websites or ct.how_to_apply %}<p class="ai-contact"><b>How to apply:</b>
+          {% if ct.how_to_apply %}{{ct.how_to_apply}} {% endif %}
+          {% for p in ct.phones %}<a href="tel:{{ p|replace(' ','')|replace('.','') }}">{{p}}</a> {% endfor %}
+          {% for e in ct.emails %}<a href="mailto:{{e}}">{{e}}</a> {% endfor %}
+          {% for w in ct.websites %}<a href="{{ w if w.startswith('http') else 'https://' ~ w }}" target="_blank" rel="noopener">{{w}}</a> {% endfor %}</p>{% endif %}</div>{% endif %}
+      <div>{{s.reason}}</div>
+      {% set why = reasons.get((r['source'], r['id'])) %}{% if why %}<div class="warn">Filtered out: {{why|join('; ')}}</div>{% endif %}
+      <div>Contact: {% if r['contact'] %}<b class="fig" style="color:var(--ink)">{{r['contact']}}</b>{% else %}{{r['company']}} (apply via the listing){% endif %}</div>
+      <div class="links">
+        {% if r['origin_url'] %}<a href="{{r['origin_url']}}" target="_blank" rel="noopener">Original listing {{ ext() }}</a>{% endif %}
+        <a href="{{r['url']}}" target="_blank" rel="noopener">{{src}} {{ ext() }}</a>
+      </div>
+    </div></details>
+      <div class="actions">
+        <form class="inline" method="post" action="/hide">
+          <input type="hidden" name="source" value="{{r['source']}}"><input type="hidden" name="offer_id" value="{{r['id']}}">
+          <button class="btn btn-quiet" title="Hide this offer">Hide</button></form>
+        <a class="btn btn-primary btn-sm" href="{{ r['origin_url'] or r['url'] }}" target="_blank" rel="noopener">View offer {{ ext() }}</a>
+      </div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty"><h2>No offers match</h2>
+  <p>Your filters hide everything right now.{% if n_filtered %} {{n_filtered}} offers are hidden; tick <b>ALL</b> to see why.{% endif %}</p></div>
+{% endif %}
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(function(){
+  var box=document.getElementById("results"),sub=document.getElementById("sub-line"),toast=document.getElementById("toast"),
+      reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,timer=null,seen=null,wasRunning=false,undoOpen=false,busy=false;
+  function list(){return box.querySelector(".list")}
+  function count(){return document.getElementById("shown-count")}
+  function bump(d){var c=count();if(c)c.textContent=Math.max(0,(parseInt(c.textContent,10)||0)+d)}
+  function post(url,fd){return fetch(url,{method:"POST",body:fd,headers:{"X-Requested-With":"fetch"},credentials:"same-origin"}).then(function(r){if(!r.ok)throw new Error(r.status)})}
+  function say(msg,undo){
+    clearTimeout(timer);toast.textContent="";var s=document.createElement("span");s.textContent=msg;toast.appendChild(s);
+    undoOpen=!!undo;
+    if(undo){var b=document.createElement("button");b.type="button";b.className="btn btn-sm toast-undo";b.textContent="Undo";b.onclick=undo;toast.appendChild(b)}
+    toast.hidden=false;timer=setTimeout(function(){toast.hidden=true;undoOpen=false},7000);
+  }
+  box.addEventListener("submit",function(e){
+    var form=e.target;if(form.getAttribute("action")!=="/hide")return;
+    e.preventDefault();
+    var l=list(),card=form.closest(".offer"),next=card.nextSibling,fd=new FormData(form),title=(card.querySelector(".title")||{}).textContent||"Offer";
+    post("/hide",fd).then(function(){
+      function gone(){card.remove();bump(-1);if(!list()||!list().children.length)location.reload()}
+      if(reduce){gone()}else{
+        card.style.height=card.offsetHeight+"px";card.style.overflow="hidden";
+        requestAnimationFrame(function(){card.style.transition="height .2s ease-out,opacity .2s ease-out,margin .2s ease-out,padding .2s ease-out";
+          card.style.height="0";card.style.opacity="0";card.style.paddingTop=card.style.paddingBottom="0";card.style.marginTop="-8px";
+          setTimeout(gone,210)});
+      }
+      say("Hidden: "+title.trim().slice(0,60),function(){
+        post("/unhide",fd).then(function(){var cur=list();if(cur)cur.insertBefore(card,next&&next.parentNode===cur?next:null);
+          card.removeAttribute("style");bump(1);toast.hidden=true;undoOpen=false}).catch(function(){location.reload()});
+      });
+    }).catch(function(){form.submit()});
+  });
+
+  /* keep the list current: refresh in place when a run finishes or the data changes */
+  function keys(){return Array.prototype.map.call(box.querySelectorAll(".offer"),function(o){return o.dataset.key})}
+  function openKeys(){return Array.prototype.filter.call(box.querySelectorAll(".offer"),function(o){var d=o.querySelector("details");return d&&d.open}).map(function(o){return o.dataset.key})}
+  function refresh(){
+    busy=true;var before=keys(),open=openKeys();
+    return fetch(location.href,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){
+      var doc=new DOMParser().parseFromString(h,"text/html"),nb=doc.getElementById("results"),ns=doc.getElementById("sub-line");
+      if(!nb)return;
+      box.innerHTML=nb.innerHTML;if(ns)sub.innerHTML=ns.innerHTML;
+      open.forEach(function(k){var o=box.querySelector('.offer[data-key="'+k+'"] details');if(o)o.open=true});
+      var fresh=keys().filter(function(k){return before.indexOf(k)<0}).length;
+      say(fresh?"Updated: "+fresh+" new "+(fresh===1?"offer":"offers"):"List updated");
+    }).catch(function(){}).then(function(){busy=false});
+  }
+  function poll(){
+    clearTimeout(poll.t);
+    if(document.hidden){return}
+    fetch("/status",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(s){
+      if(seen===null){seen=s.version}
+      else if(s.running){wasRunning=true}
+      else if((wasRunning||s.version!==seen)&&!undoOpen&&!busy){wasRunning=false;seen=s.version;return refresh()}
+      else if(s.version!==seen){/* undo toast open: try again next tick */}
+      else{wasRunning=false}
+    }).catch(function(){}).then(function(){poll.t=setTimeout(poll,s_interval())});
+  }
+  function s_interval(){return wasRunning?1500:4000}
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
+  poll();
+})();
+</script>
+{% endblock %}

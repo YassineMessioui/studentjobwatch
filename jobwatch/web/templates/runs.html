@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% block body %}
+<div class="page-head">
+  <div><h1>Runs</h1><div class="sub" id="run-note" role="status" aria-live="polite">Latest fetch cycles and their results.</div></div>
+  <form method="post" action="/run" id="run-form">
+    <button class="btn btn-primary">Run now</button></form>
+</div>
+<div id="runs-box">{% include "runs_table.html" %}</div>
+<div class="foundjob">
+  {% if is_paused() %}
+  <p><b>Paused.</b> JobWatch won't run, scrape or email until you resume. To also remove the Mac schedule: <code>jobwatch launchd uninstall</code>.</p>
+  <form method="post" action="/resume"><button class="btn btn-primary">Resume JobWatch</button></form>
+  {% else %}
+  <p><b>Found a job?</b> Pause JobWatch and it stops all runs, scraping and emails until you resume. Nothing is deleted.</p>
+  <form method="post" action="/pause" onsubmit="return confirm('Pause JobWatch? It will stop running and emailing until you resume.')"><button class="btn">I found a job: pause</button></form>
+  {% endif %}
+</div>
+<script>
+(function(){
+  var form=document.getElementById("run-form"),btn=form.querySelector("button"),
+      box=document.getElementById("runs-box"),note=document.getElementById("run-note"),
+      idle=note.textContent,timer=null,wasRunning=false;
+  function setRunning(on){btn.disabled=on;btn.textContent=on?"Running…":"Run now"}
+  function refresh(){return fetch("/runs/table",{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){box.innerHTML=h})}
+  function poll(){
+    clearTimeout(timer);
+    fetch("/status",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(s){
+      return refresh().then(function(){
+        if(s.running){wasRunning=true;setRunning(true);note.textContent="Run in progress… this page updates by itself.";timer=setTimeout(poll,1500)}
+        else{setRunning(false);note.textContent=wasRunning?"Run finished.":idle;wasRunning=false}
+      })
+    }).catch(function(){timer=setTimeout(poll,3000)});
+  }
+  form.addEventListener("submit",function(e){
+    e.preventDefault();setRunning(true);note.textContent="Starting…";
+    fetch("/run",{method:"POST",headers:{"X-Requested-With":"fetch"},credentials:"same-origin"})
+      .then(function(r){return r.json()})
+      .then(function(j){if(j.paused){setRunning(false);note.textContent="JobWatch is paused. Resume it to run.";return}wasRunning=true;if(!j.started)note.textContent="A run is already in progress.";poll()})
+      .catch(function(){form.submit()});
+  });
+  poll();
+})();
+</script>
+{% endblock %}
