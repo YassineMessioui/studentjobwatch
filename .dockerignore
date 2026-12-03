@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.env
+config.yaml
+profile.yaml
+data
+sources_local
+tests
+docs
+scripts
+__pycache__
+*.pyc
+.ruff_cache
+.mypy_cache
+.pytest_cache
