@@ -1,0 +1,38 @@
+{{ d.header_count }}
+{{ d.header_title }}
+{% for c in d.cards %}
+
+{{ c.title }}
+{{ c.company_line }}
+{{ c.commute_plain }} · {{ c.hours }} · {{ c.match_label }}{{ ' match' if d.lang == 'en' else '' }}
+{{ c.reason }}
+{% if c.ai_summary %}
+{{ d.labels.ai }}: {{ c.ai_label }}. {{ c.ai_summary }}
+{% endif %}
+{% if c.ai_contact %}
+{{ d.labels.contact }}: {{ c.ai_contact }}
+{% endif %}
+{% if c.salary or c.posted %}
+{{ [c.salary, c.posted] | select | join(' · ') }}
+{% endif %}
+→ {{ c.url }}
+{% endfor %}
+{% if d.rest %}
+
+{{ d.labels.more }}:
+{% for c in d.rest %}
+- {{ c.title }} · {{ c.town }}{% if c.minutes %} · {{ c.minutes }}{% endif %} · {{ c.match_label }}
+{% endfor %}
+{% endif %}
+{% if d.see_all_url %}
+
+{{ d.labels.see_all }} {{ d.see_all_url }}
+{% endif %}
+
+--
+{{ d.footer }}
+{% if d.skipped_text %}
+{{ d.skipped_text }}
+{% endif %}
+{{ d.labels.found }}
+

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="{{ d.lang }}"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ d.subject }}</title>
+<style>
+  body,table,td{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+  a{color:#0f766e}
+  @media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:16px!important;padding-right:16px!important}.btn a{display:block!important;text-align:center!important}}
+  @media (prefers-color-scheme:dark){
+    body,.bg{background-color:#0f172a!important}
+    .card{background-color:#1e293b!important}
+    .t1{color:#f1f5f9!important}.t2{color:#a5b4c8!important}.t3{color:#cbd5e1!important}
+    .chip{background-color:#334155!important;color:#e2e8f0!important}
+    .great{background-color:#14532d!important;color:#bbf7d0!important}
+    .good{background-color:#134e4a!important;color:#99f6e4!important}
+    .fair{background-color:#78350f!important;color:#fde68a!important}
+    .weak{background-color:#374151!important;color:#d1d5db!important}
+    .btn a{background-color:#2dd4bf!important;color:#042f2e!important}
+    a.lnk{color:#5eead4!important}
+    .rule{border-color:#334155!important}
+  }
+  [data-ogsc] .bg{background-color:#0f172a!important}[data-ogsc] .card{background-color:#1e293b!important}
+  [data-ogsc] .t1{color:#f1f5f9!important}[data-ogsc] .t2{color:#a5b4c8!important}
+</style></head>
+<body class="bg" style="margin:0;padding:0;background-color:#f3f4f6;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f3f4f6;">{{ d.preheader }}{% for i in range(40) %}&#847;&zwnj;&nbsp;{% endfor %}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background-color:#f3f4f6;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;">
+
+  <tr><td class="pad" style="padding:0 8px 16px 8px;">
+    <div class="t2" style="font-size:13px;line-height:18px;color:#6b7280;">{{ d.header_title }}</div>
+    <div class="t1" style="font-size:20px;line-height:28px;font-weight:700;color:#1f2937;margin-top:4px;">{{ d.header_count }}</div>
+  </td></tr>
+
+{% for c in d.cards %}
+  <tr><td style="padding:0 0 {{ 16 if not loop.last or d.rest or d.see_all_url else 8 }}px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" style="background-color:#ffffff;border-radius:14px;">
+      <tr><td class="pad" style="padding:20px 24px 22px 24px;">
+        <a class="t1 lnk" href="{{ c.url }}" style="display:block;font-size:18px;line-height:24px;font-weight:700;color:#1f2937;text-decoration:none;">{{ c.title }}</a>
+        <div class="t2" style="font-size:14px;line-height:20px;color:#6b7280;margin-top:4px;">{{ c.company_line }}</div>
+        <div style="margin-top:14px;font-size:0;line-height:0;">
+          <span class="chip" style="display:inline-block;background-color:#f1f5f9;color:#334155;font-size:13px;line-height:18px;font-weight:600;border-radius:999px;padding:6px 12px;margin:0 8px 8px 0;">🚆 {{ c.commute }}</span><span class="chip" style="display:inline-block;background-color:#f1f5f9;color:#334155;font-size:13px;line-height:18px;font-weight:600;border-radius:999px;padding:6px 12px;margin:0 8px 8px 0;">🕒 {{ c.hours }}</span><span class="{{ c.match_key }}" style="display:inline-block;{% if c.match_key == 'great' %}background-color:#dcfce7;color:#166534;{% elif c.match_key == 'good' %}background-color:#ccfbf1;color:#115e59;{% elif c.match_key == 'fair' %}background-color:#fef3c7;color:#92400e;{% else %}background-color:#e5e7eb;color:#4b5563;{% endif %}font-size:13px;line-height:18px;font-weight:700;border-radius:999px;padding:6px 12px;margin:0 0 8px 0;">{{ c.match_label }}{% if d.lang == 'en' %} match{% endif %}</span>
+        </div>
+        <div class="t3" style="font-size:14px;line-height:21px;color:#374151;margin-top:6px;">{{ c.reason }}</div>
+{% if c.ai_summary %}
+        <div class="t3" style="font-size:14px;line-height:21px;color:#374151;margin-top:8px;"><b>{{ d.labels.ai }}: {{ c.ai_label }}.</b> {{ c.ai_summary }}</div>
+{% endif %}
+{% if c.ai_contact %}
+        <div class="t3" style="font-size:14px;line-height:21px;color:#374151;margin-top:6px;"><b>{{ d.labels.contact }}:</b> {{ c.ai_contact }}</div>
+{% endif %}
+{% if c.salary or c.posted %}
+        <div class="t2" style="font-size:13px;line-height:18px;color:#6b7280;margin-top:8px;">{{ [c.salary, c.posted] | select | join(' · ') }}</div>
+{% endif %}
+        <table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;"><tr><td style="border-radius:10px;background-color:#0f766e;">
+          <a href="{{ c.url }}" style="display:inline-block;background-color:#0f766e;color:#ffffff;font-size:16px;line-height:20px;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:10px;">{{ d.labels.view }}</a>
+        </td></tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+{% endfor %}
+
+{% if d.rest %}
+  <tr><td style="padding:0 0 16px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" style="background-color:#ffffff;border-radius:14px;">
+      <tr><td class="pad" style="padding:18px 24px 8px 24px;"><div class="t1" style="font-size:15px;line-height:20px;font-weight:700;color:#1f2937;">{{ d.labels.more }}</div></td></tr>
+{% for c in d.rest %}
+      <tr><td class="pad rule" style="padding:10px 24px;{% if not loop.last %}border-bottom:1px solid #eef0f3;{% else %}padding-bottom:18px;{% endif %}">
+        <a class="t1 lnk" href="{{ c.url }}" style="font-size:15px;line-height:21px;font-weight:600;color:#1f2937;text-decoration:none;">{{ c.title }}</a>
+        <div class="t2" style="font-size:13px;line-height:18px;color:#6b7280;">{{ c.town }}{% if c.minutes %} · {{ c.minutes }}{% endif %} · {{ c.match_label }}</div>
+      </td></tr>
+{% endfor %}
+    </table>
+  </td></tr>
+{% endif %}
+
+{% if d.see_all_url %}
+  <tr><td align="center" style="padding:0 0 16px 0;"><a class="lnk" href="{{ d.see_all_url }}" style="font-size:15px;line-height:20px;font-weight:700;color:#0f766e;text-decoration:none;">{{ d.labels.see_all }}</a></td></tr>
+{% endif %}
+
+  <tr><td class="pad" style="padding:8px 8px 0 8px;"><div class="t2" style="font-size:12px;line-height:18px;color:#6b7280;">{{ d.footer }}</div>
+{% if d.skipped_text %}
+    <div class="t2" style="font-size:12px;line-height:18px;color:#6b7280;margin-top:6px;">{{ d.skipped_text }}</div>
+{% endif %}
+    <div class="t2" style="font-size:12px;line-height:18px;color:#6b7280;margin-top:6px;">{{ d.labels.found }}</div></td></tr>
+</table>
+</td></tr></table>
+</body></html>
