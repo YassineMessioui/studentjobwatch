@@ -5,7 +5,7 @@ Thanks for looking. JobWatch is small on purpose; the bar is: tested, typed, pol
 ## Dev setup
 
 ```bash
-git clone https://github.com/YassineMessioui/jobwatch && cd jobwatch
+git clone https://github.com/YassineMessioui/studentjobwatch && cd studentjobwatch
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pre-commit install

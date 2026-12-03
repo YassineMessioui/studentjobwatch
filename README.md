@@ -2,7 +2,7 @@
 
 A minimal, self-hosted job watcher with pluggable sources, commute-time ranking and availability scoring. Single-user, Python, SQLite, Docker.
 
-[![CI](https://github.com/YassineMessioui/jobwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/YassineMessioui/jobwatch/actions/workflows/ci.yml)
+[![CI](https://github.com/YassineMessioui/studentjobwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/YassineMessioui/studentjobwatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![The ranked offers page, running on the built-in fake demo offers](docs/img/demo.png)
