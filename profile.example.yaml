@@ -1,0 +1,27 @@
+# Copy to profile.yaml (git-ignored) and fill in. The optional AI analysis reads this to judge each offer.
+#
+# PRIVACY: this text is sent to the AI provider with every analysed offer. Include only what matters
+# for eligibility. Do NOT put your address, phone, ID numbers or date of birth here.
+
+summary: "Student looking for part-time work in evenings and weekends."
+education:
+  - "Master's student, computer science (year 1)"
+certifications:
+  - "First aid certificate (PSC1)"
+skills:
+  - "Python, data analysis"
+  - "Tutoring maths and programming"
+languages:
+  - "English: fluent"
+  - "French: B2"
+driving_licence: "none"
+vehicle: "No own vehicle; travels by public transport"
+work_authorisation: "Salaried work capped at a maximum number of hours per year"
+availability_rules:
+  - "Evenings are fine on any weekday"
+  - "Weekends are fine"
+  - "Not available for long weekday daytime shifts"
+deal_breakers:
+  - "Night work"
+  - "Full-time work"
+  - "Requires owning a car"
