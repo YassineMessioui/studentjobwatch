@@ -54,6 +54,10 @@ class ContactRequired(PolitenessError):
     pass
 
 
+class NetworkUnavailable(Exception):
+    """No internet when the first request was about to be sent (after the retry window)."""
+
+
 class RunQuota(Protocol):
     def begin(self, source: str) -> None:
         """Record a network run for `source`, or raise RunQuotaExceeded."""
@@ -101,8 +105,11 @@ class PoliteFetcher:
         max_pages: int = MAX_PAGES_PER_QUERY,
         max_details: int = MAX_DETAIL_REQUESTS_PER_RUN,
         retries: int = 2,
+        online: Callable[[], bool] | None = None,
     ) -> None:
         self.source_name = source_name
+        self._online = online  # checked (with retries) before the first real request of a run
+        self._offline = False
         self._contact = contact_email
         self._quota = quota
         self._client = client
@@ -166,7 +173,12 @@ class PoliteFetcher:
         self._last[host] = self._clock()
 
     def _begin_run(self) -> None:
+        if self._offline:
+            raise NetworkUnavailable("No internet connection (retried for about 10 minutes)")
         if not self._began:
+            if self._online is not None and not self._online():
+                self._offline = True
+                raise NetworkUnavailable("No internet connection (retried for about 10 minutes)")
             if self._quota is not None:
                 self._quota.begin(self.source_name)
             self._began = True

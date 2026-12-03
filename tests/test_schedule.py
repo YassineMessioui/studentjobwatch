@@ -57,16 +57,73 @@ def test_hours_since_last_ok_run():
     assert now()  # sanity
 
 
-def test_run_when_online_records_offline_failure(tmp_path):
-    from jobwatch.config import Settings
-    from jobwatch.pipeline import run_when_online
+def test_offline_is_detected_at_the_first_network_request_and_recorded(tmp_path):
+    import yaml
 
+    from jobwatch.config import Settings
+    from jobwatch.geo.router import HaversineRouter
+    from jobwatch.pipeline import run_once
+
+    class NetSource:
+        name = "netsource"
+
+        def fetch(self, q, fetcher, known_ids):
+            fetcher.get_listing_page("https://site.test/list")  # needs the network
+            return []
+
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        yaml.safe_dump(
+            {
+                "contact_email": "me@mail.test",
+                "searches": [
+                    {"name": "a", "source": "netsource"},
+                    {"name": "b", "source": "netsource"},
+                ],
+            }
+        )
+    )
+    s = Settings(config_path=cfg, data_dir=tmp_path, _env_file=None)
     st = Store(":memory:")
-    s = Settings(data_dir=tmp_path, _env_file=None)
-    r = run_when_online(s, st, wait=lambda: False)
+    checks = []
+    r = run_once(
+        s,
+        st,
+        NetSource(),
+        geocoder=None,
+        router=HaversineRouter(),
+        online=lambda: checks.append(1) or False,
+    )
     assert "No internet" in r.error
-    row = st.recent_runs()[0]
-    assert row["status"] == "error" and "No internet" in row["error"]
+    runs = st.recent_runs()
+    assert [x["status"] for x in runs] == ["error", "error"] and "No internet" in runs[0]["error"]
+    assert len(checks) == 1  # the second search does not wait again
+    assert (
+        st.count_fetch_runs("netsource", 24) == 0
+    )  # being offline does not use up the daily quota
+
+
+def test_sources_that_never_touch_the_network_never_check_connectivity(tmp_path):
+    import yaml
+
+    from jobwatch.config import Settings
+    from jobwatch.geo.router import HaversineRouter
+    from jobwatch.pipeline import run_once
+
+    class Local:
+        name = "local"
+
+        def fetch(self, q, fetcher, known_ids):
+            return []
+
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(yaml.safe_dump({"searches": [{"name": "a", "source": "local"}]}))
+    s = Settings(config_path=cfg, data_dir=tmp_path, _env_file=None)
+
+    def boom():
+        raise AssertionError("connectivity must not be checked")
+
+    run_once(s, Store(":memory:"), Local(), geocoder=None, router=HaversineRouter(), online=boom)
 
 
 def test_process_lock_blocks_second_holder(tmp_path):

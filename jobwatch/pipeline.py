@@ -6,6 +6,7 @@ import fcntl
 import json
 import logging
 import threading
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -18,11 +19,18 @@ from jobwatch.filters import passes_post, passes_pre
 from jobwatch.geo.geocode import Geocoder
 from jobwatch.geo.router import FallbackRouter, HaversineRouter, PrimRouter, Router
 from jobwatch.models import SourceQuery
+from jobwatch.net import wait_for_network
 from jobwatch.notify.base import Notifier
 from jobwatch.notify.email import EmailNotifier
 from jobwatch.scoring import Scored, is_disqualified, score_offer
 from jobwatch.sources.base import Source, SourceError
-from jobwatch.sources.polite import MAX_PAGES_PER_QUERY, PoliteFetcher, PolitenessError, StoreQuota
+from jobwatch.sources.polite import (
+    MAX_PAGES_PER_QUERY,
+    NetworkUnavailable,
+    PoliteFetcher,
+    PolitenessError,
+    StoreQuota,
+)
 from jobwatch.sources.registry import discover
 from jobwatch.store import Store
 
@@ -141,6 +149,7 @@ def run_once(
     router: Router | None = None,
     notifier: Notifier | None = None,
     llm_client=None,
+    online: Callable[[], bool] | None = wait_for_network,
 ) -> RunResult:
     if not _run_lock.acquire(blocking=False):
         return RunResult(error="a run is already in progress")
@@ -148,22 +157,9 @@ def run_once(
         with process_lock(lock_path(settings)) as got:
             if not got:
                 return RunResult(error="another JobWatch process is already running")
-            return _run(settings, store, source, geocoder, router, notifier, llm_client)
+            return _run(settings, store, source, geocoder, router, notifier, llm_client, online)
     finally:
         _run_lock.release()
-
-
-def run_when_online(settings: Settings, store: Store, wait=None, **kw) -> RunResult:
-    """run_once, but first wait (up to ~10 min) for the internet; a give-up is recorded in runs."""
-    from jobwatch.net import wait_for_network
-
-    if not (wait or wait_for_network)():
-        msg = "No internet connection (retried for about 10 minutes)"
-        rid = store.start_run("network")
-        store.finish_run(rid, "error", error=msg)
-        log.error(msg)
-        return RunResult(error=msg)
-    return run_once(settings, store, **kw)
 
 
 def is_running(settings: Settings | None = None) -> bool:
@@ -198,7 +194,7 @@ def run_in_background(settings: Settings, store: Store) -> bool:
 
 
 def _run(  # noqa: C901
-    settings, store, override, geocoder, router, notifier, llm_client=None
+    settings, store, override, geocoder, router, notifier, llm_client=None, online=None
 ) -> RunResult:
     result = RunResult()
     try:
@@ -233,6 +229,7 @@ def _run(  # noqa: C901
                 quota=StoreQuota(store),
                 min_delay=cfg.schedule.delay_seconds,
                 max_pages=cfg.schedule.max_pages,
+                online=online,
             )
         return fetchers[name]
 
@@ -261,6 +258,11 @@ def _run(  # noqa: C901
         fetcher.start_query()
         try:
             offers = source.fetch(q, fetcher, store.known_ids(source.name))
+        except NetworkUnavailable as e:
+            log.error("search %r: %s", search.name, e)
+            store.finish_run(rid, "error", error=str(e))
+            result.error = str(e)
+            continue
         except PolitenessError as e:  # a politeness rule stopped the fetch: not a failure
             log.warning("search %r skipped by a politeness rule: %s", search.name, e)
             store.finish_run(rid, "skipped", error=str(e))

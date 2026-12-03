@@ -7,7 +7,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from jobwatch import pause
 from jobwatch.config import Settings, catchup_hours, load_config
-from jobwatch.pipeline import run_when_online
+from jobwatch.pipeline import run_once
 from jobwatch.store import Store
 
 log = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ def _job(settings: Settings, store: Store) -> None:
         log.info("paused: skipping scheduled run")
         return
     try:
-        r = run_when_online(settings, store)
+        r = run_once(settings, store)
         log.info(
             "scheduled run: seen=%s new=%s notified=%s error=%s", r.seen, r.new, r.notified, r.error
         )

@@ -116,7 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "run":
         from jobwatch import pause as pause_mod
-        from jobwatch.pipeline import run_once, run_when_online
+        from jobwatch.net import is_online
+        from jobwatch.pipeline import run_once
 
         if pause_mod.is_paused(settings.data_dir):
             print("paused: skipping (use 'jobwatch resume' to start again)")
@@ -127,7 +128,11 @@ def main(argv: list[str] | None = None) -> int:
             if age is not None and age < args.if_stale:
                 print(f"skipped: last successful run was {age:.1f} h ago (< {args.if_stale:g} h)")
                 return 0
-        r = run_once(settings, store) if args.no_network_wait else run_when_online(settings, store)
+        r = (
+            run_once(settings, store, online=is_online)
+            if args.no_network_wait
+            else run_once(settings, store)
+        )
         print(f"seen={r.seen} new={r.new} notified={r.notified} error={r.error}")
         return 1 if r.error else 0
     if args.cmd == "serve":
